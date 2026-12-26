@@ -1,21 +1,20 @@
 ##
-# GPL License
+# GPL 许可证
 ##
-# Blender Addon | SKkeeper
-# Copyright (C) 2020  Johannes Rauch
+# Blender 插件 | SKkeeper
+# 版权所有 (C) 2020  Johannes Rauch
 ##
-# This program is free software: you can redistribute it and/or modify
-# it under the terms of the GNU General Public License as published by
-# the Free Software Foundation, either version 3 of the License, or
-# (at your option) any later version.
+# 本程序是自由软件：你可以按照自由软件基金会发布的 GNU 通用公共许可证
+# （GNU General Public License）的条款重新分发和/或修改它，
+# 许可证版本为第 3 版，或（由你选择）任何更新的版本。
 ##
-# This program is distributed in the hope that it will be useful,
-# but WITHOUT ANY WARRANTY; without even the implied warranty of
-# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-# GNU General Public License for more details.
+# 分发本程序是希望它有用，
+# 但不提供任何担保；甚至不包括对适销性或
+# 特定用途适用性的默示担保。详情请参阅
+# GNU 通用公共许可证。
 ##
-# You should have received a copy of the GNU General Public License
-# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+# 你应该已经随本程序收到一份 GNU 通用公共许可证的副本。
+# 如果没有，请参阅 <https://www.gnu.org/licenses/>。
 
 from bpy.props import BoolProperty, CollectionProperty
 from bpy.types import Operator, PropertyGroup
@@ -26,7 +25,7 @@ bl_info = {
     "name": "SKkeeper",
     "description": "Applies modifiers and keeps shapekeys",
     "author": "Johannes Rauch",
-    "version": (1, 8, 1),
+    "version": (1, 8, 3),
     "blender": (2, 80, 3),
     "location": "View3D > Object",
     "doc_url": "https://github.com/smokejohn/SKkeeper",
@@ -41,13 +40,13 @@ class Mode(Enum):
     SELECTED = 2
 
 #####################
-# UTILITY FUNCTIONS #
+# 工具函数          #
 #####################
 
 
 def log(msg):
-    """ prints to console in the following format:
-        <SKkeeper Time(HH:MM)> message
+    """ 按如下格式打印到控制台：
+        <SKkeeper 时间(HH:MM)> 消息
     """
     t = time.localtime()
     current_time = time.strftime("%H:%M", t)
@@ -55,7 +54,7 @@ def log(msg):
 
 
 def copy_object(obj, times=1, offset=0):
-    """ copies the given object and links it to the main collection"""
+    """ 复制给定的物体，并将其链接到主集合（Collection）"""
 
     objects = []
     for i in range(0, times):
@@ -71,26 +70,26 @@ def copy_object(obj, times=1, offset=0):
 
 
 def apply_shapekey(obj, sk_keep):
-    """ deletes all shapekeys except the one with the given index """
+    """ 删除所有形态键，只保留指定索引的那一个 """
 
     shapekeys = obj.data.shape_keys.key_blocks
 
-    # check for valid index
+    # 检查索引是否有效
     if sk_keep < 0 or sk_keep > len(shapekeys):
         return
 
-    # remove all other shapekeys
+    # 移除所有其他形态键（shapekey）
     for i in reversed(range(0, len(shapekeys))):
         if i != sk_keep:
             obj.shape_key_remove(shapekeys[i])
 
-    # remove the chosen one and bake it into the object
+    # 移除选中的那个形态键，并将其烘焙进物体
     obj.shape_key_remove(shapekeys[0])
 
 
 def apply_modifiers(obj):
-    """ applies all modifiers in order """
-    # now uses object.convert to circumvent errors with disabled modifiers
+    """ 按顺序应用所有修改器 """
+    # 现在改用 object.convert，以规避修改器被禁用时产生的错误
 
     modifiers = obj.modifiers
     for modifier in modifiers:
@@ -107,7 +106,7 @@ def apply_modifiers(obj):
 
 
 def apply_selected_modifiers(obj, resource_list):
-    """ applies only the user selected modifiers to the object"""
+    """ 只对物体应用用户选中的修改器"""
 
     for entry in resource_list:
         if entry.selected:
@@ -116,7 +115,7 @@ def apply_selected_modifiers(obj, resource_list):
 
 
 def remove_modifiers(obj):
-    """ removes all modifiers from the object """
+    """ 移除物体上的所有修改器 """
 
     for i in reversed(range(0, len(obj.modifiers))):
         modifier = obj.modifiers[i]
@@ -124,9 +123,9 @@ def remove_modifiers(obj):
 
 
 def apply_subdmod(obj):
-    """ applies subdivision surface modifier """
+    """ 应用细分曲面修改器 """
 
-    # get subsurface modifier/s
+    # 获取细分曲面（Subdivision Surface）修改器
     modifiers = [mod for mod in obj.modifiers if mod.type == 'SUBSURF']
 
     for o in bpy.context.scene.objects:
@@ -138,13 +137,13 @@ def apply_subdmod(obj):
 
 
 def apply_modifier(obj, modifier_name):
-    """ applies a specific modifier """
+    """ 应用指定的修改器 """
 
     log("Applying chosen modifier")
 
     modifier = [mod for mod in obj.modifiers if mod.name == modifier_name][0]
 
-    # deselect all
+    # 取消全部选择
     for o in bpy.context.scene.objects:
         o.select_set(False)
 
@@ -153,8 +152,7 @@ def apply_modifier(obj, modifier_name):
 
 
 def add_objs_shapekeys(destination, sources):
-    """ takes an array of objects and adds them as shapekeys to the destination
-    object """
+    """ 接收一组物体，并将它们作为形态键添加到目标物体上 """
     for o in bpy.context.scene.objects:
         o.select_set(False)
 
@@ -165,18 +163,99 @@ def add_objs_shapekeys(destination, sources):
     bpy.ops.object.join_shapes()
 
 
+def copy_shapekey_animation(src_data, dst_data):
+    """ 把原形态键（Key 数据块）上的动画迁移到重建后的形态键上。
+
+    keep_shapekeys 的流程会先删光形态键、再用 join_shapes 新建一个 Key
+    数据块，新 Key 的 animation_data 是空的。这里补上原 Key 上的
+    Action（关键帧）、NLA 轨道和驱动器。
+    """
+    src_keys = src_data.shape_keys
+    dst_keys = dst_data.shape_keys
+    if src_keys is None or dst_keys is None:
+        return
+
+    src_ad = src_keys.animation_data
+    if src_ad is None:
+        return
+
+    dst_ad = dst_keys.animation_data
+    if dst_ad is None:
+        dst_ad = dst_keys.animation_data_create()
+    if dst_ad is None:
+        log("Could not create animation_data on shape keys")
+        return
+
+    # 1) 关键帧动画（Action / F-Curve）
+    if src_ad.action is not None:
+        dst_ad.action = src_ad.action
+        # Blender 4.4+ 的分层 Action 需要显式指定槽位（slot）
+        src_slot = getattr(src_ad, "action_slot", None)
+        if src_slot is not None and hasattr(dst_ad, "action_slot"):
+            try:
+                dst_ad.action_slot = src_slot
+            except Exception as e:
+                log("Could not copy action slot: {}".format(str(e)))
+        dst_ad.action_blend_type = src_ad.action_blend_type
+        dst_ad.action_extrapolation = src_ad.action_extrapolation
+        dst_ad.action_influence = src_ad.action_influence
+
+    # 2) NLA 轨道（仅复制关键帧条带，其他类型条带跳过）
+    if src_ad.use_nla and len(src_ad.nla_tracks) > 0:
+        dst_ad.use_nla = True
+        for src_track in src_ad.nla_tracks:
+            dst_track = dst_ad.nla_tracks.new()
+            dst_track.name = src_track.name
+            dst_track.mute = src_track.mute
+            dst_track.lock = src_track.lock
+            for src_strip in src_track.strips:
+                if src_strip.type != 'KEYFRAME' or src_strip.action is None:
+                    log("Skipping NLA strip '{}' of type {}".format(
+                        src_strip.name, src_strip.type))
+                    continue
+                try:
+                    dst_strip = dst_track.strips.new(
+                        src_strip.name, int(src_strip.frame_start), src_strip.action)
+                    dst_strip.frame_start = src_strip.frame_start
+                    dst_strip.frame_end = src_strip.frame_end
+                    dst_strip.action_frame_start = src_strip.action_frame_start
+                    dst_strip.action_frame_end = src_strip.action_frame_end
+                    dst_strip.repeat = src_strip.repeat
+                    dst_strip.scale = src_strip.scale
+                    dst_strip.blend_type = src_strip.blend_type
+                    dst_strip.extrapolation = src_strip.extrapolation
+                    dst_strip.blend_in = src_strip.blend_in
+                    dst_strip.blend_out = src_strip.blend_out
+                    dst_strip.use_auto_blend = src_strip.use_auto_blend
+                    dst_strip.influence = src_strip.influence
+                    dst_strip.use_animated_influence = src_strip.use_animated_influence
+                    dst_strip.strip_time = src_strip.strip_time
+                    dst_strip.use_animated_time = src_strip.use_animated_time
+                    dst_strip.mute = src_strip.mute
+                    dst_strip.use_reverse = src_strip.use_reverse
+                    src_strip_slot = getattr(src_strip, "action_slot", None)
+                    if src_strip_slot is not None and hasattr(dst_strip, "action_slot"):
+                        dst_strip.action_slot = src_strip_slot
+                except Exception as e:
+                    log("Failed to copy NLA strip '{}': {}".format(
+                        src_strip.name, str(e)))
+
+    # 3) 驱动器
+    for src_driver in src_ad.drivers:
+        dst_ad.drivers.from_existing(src_driver=src_driver)
+
+
 def common_validation(self):
-    """Checks for common user errors for all operators and informs user of
-    mistake"""
+    """检查所有操作符中常见的用户错误，并告知用户具体错在哪里"""
 
-    # GUARD CLAUSES | USER ERROR
+    # 守卫子句 | 用户错误
 
-    # check for valid selection
+    # 检查选择是否有效
     if not self.obj:
         self.report({'ERROR'}, "No Active object. Please select an object")
         return {'CANCELLED'}
 
-    # check for valid obj-type
+    # 检查物体类型是否有效
     if self.obj.type != 'MESH':
         self.report(
             {'ERROR'}, "Wrong object type. Please select a MESH object")
@@ -185,19 +264,18 @@ def common_validation(self):
 
 def keep_shapekeys(self, mode=Mode.ALL):
     """
-    Function which is used by the blender operators to collapse modifier
-    stack and keep shapekeys. The given mode parameter will determine which
-    execution style will be used. The available modes match those of the
-    available blender operators (SUBD, SELECTED, ALL) which collapse only
-    subdivision surface, the selected or all modifiers respectively.
+    供 Blender 操作符调用的函数：塌缩修改器堆栈并保留形态键。
+    mode 参数决定采用哪种执行方式。可用模式与对应的 Blender 操作符
+    一致（SUBD、SELECTED、ALL），分别表示只塌缩细分曲面修改器、
+    塌缩选中的修改器或塌缩全部修改器。
     """
 
-    # Check if the object has shapekeys
+    # 检查物体是否具有形态键
     has_shapekeys = self.obj.data.shape_keys is not None and len(
         self.obj.data.shape_keys.key_blocks) > 0
 
     if not has_shapekeys:
-        # Apply modifiers directly if no shapekeys to preserve
+        # 如果没有需要保留的形态键，则直接应用修改器
         log("Object {} has no shapekeys, applying modifiers directly".format(self.obj.name))
         if mode == Mode.ALL:
             apply_modifiers(self.obj)
@@ -210,7 +288,21 @@ def keep_shapekeys(self, mode=Mode.ALL):
     shapekey_names = [
         block.name for block in self.obj.data.shape_keys.key_blocks]
 
-    # create receiving object that will contain all collapsed shapekeys
+    # 记录每个形态键的静态状态：value、滑杆范围、静音、顶点组、相对键指向。
+    # 原 Key 数据块稍后会被删除，重建的新键默认 value=0、relative_key=Basis，
+    # 这些属性不会自动跟随，必须按名字记下来再写回。
+    shapekey_states = {}
+    for block in self.obj.data.shape_keys.key_blocks:
+        shapekey_states[block.name] = {
+            "value": block.value,
+            "slider_min": block.slider_min,
+            "slider_max": block.slider_max,
+            "mute": block.mute,
+            "vertex_group": block.vertex_group,
+            "relative_key": block.relative_key.name if block.relative_key else None,
+        }
+
+    # 创建接收物体，用来容纳所有经修改器处理后塌缩的形态键
     receiver = copy_object(self.obj, times=1, offset=0)[0]
     receiver.name = "shapekey_receiver"
     apply_shapekey(receiver, 0)
@@ -227,13 +319,13 @@ def keep_shapekeys(self, mode=Mode.ALL):
     log("Processing {} shapekeys on {} in mode {}".format(
         shapekeys_to_process, self.obj.name, mode))
 
-    # create a copy for each shapekey and transfer it to the receiver one after the other
-    # start the loop at 1 so we skip the base shapekey
+    # 为每个形态键创建一个副本，并依次转移到接收物体上
+    # 循环从 1 开始，以跳过基础形态键（Basis）
     for shapekey_index in range(1, num_shapekeys):
         log("Processing shapekey {} with name {}".format(
             shapekey_index, shapekey_names[shapekey_index]))
 
-        # copy of baseobject / shapekey donor
+        # 基础物体的副本 / 形态键供体
         shapekey_obj = copy_object(self.obj, times=1, offset=0)[0]
         apply_shapekey(shapekey_obj, shapekey_index)
         if mode == Mode.ALL:
@@ -243,11 +335,11 @@ def keep_shapekeys(self, mode=Mode.ALL):
         elif mode == Mode.SELECTED:
             apply_selected_modifiers(shapekey_obj, self.resource_list)
 
-        # add the copy as a shapekey to the receiver
+        # 将该副本作为形态键添加到接收物体
         add_objs_shapekeys(receiver, [shapekey_obj])
 
-        # check if the shapekey could be added
-        # due to problematic modifier stack
+        # 检查该形态键能否成功添加
+        # （可能因修改器堆栈有问题而失败）
         help_url = "https://github.com/smokejohn/SKkeeper/blob/master/readme.md#troubleshooting-problems"
         if receiver.data.shape_keys is None:
             error_msg = ("IMPOSSIBLE TO TRANSFER SHAPEKEY BECAUSE OF VERTEX COUNT MISMATCH\n\n"
@@ -261,7 +353,7 @@ def keep_shapekeys(self, mode=Mode.ALL):
                 shapekey_index, shapekey_names[shapekey_index], help_url))
             return {'CANCELLED'}
 
-        # due to problematic shape key
+        # 也可能是形态键本身有问题
         num_transferred_keys = len(receiver.data.shape_keys.key_blocks) - 1
         if num_transferred_keys != shapekey_index:
             error_msg = ("IMPOSSIBLE TO TRANSFER SHAPEKEY BECAUSE OF VERTEX COUNT MISMATCH\n\n"
@@ -274,38 +366,67 @@ def keep_shapekeys(self, mode=Mode.ALL):
                 shapekey_index, shapekey_names[shapekey_index], help_url))
             return {'CANCELLED'}
 
-        # restore the shapekey name
+        # 恢复形态键的名称
         receiver.data.shape_keys.key_blocks[shapekey_index].name = shapekey_names[shapekey_index]
 
-        # delete the shapekey donor and its mesh datablock (save memory)
+        # 删除形态键供体及其网格数据块（节省内存）
         mesh_data = shapekey_obj.data
         bpy.data.objects.remove(shapekey_obj)
         bpy.data.meshes.remove(mesh_data)
 
+    # 把记录的静态状态写回重建后的形态键（跳过基础键）
+    if receiver.data.shape_keys is not None:
+        receiver_keys = list(receiver.data.shape_keys.key_blocks)
+        for key_block in receiver_keys[1:]:
+            state = shapekey_states.get(key_block.name)
+            if state is None:
+                continue
+            # 先恢复滑杆范围再写 value，避免 value 被默认的 0~1 范围截断
+            key_block.slider_min = state["slider_min"]
+            key_block.slider_max = state["slider_max"]
+            key_block.value = state["value"]
+            key_block.mute = state["mute"]
+            try:
+                key_block.vertex_group = state["vertex_group"]
+            except Exception as e:
+                log("Could not restore vertex group '{}' on '{}': {}".format(
+                    state["vertex_group"], key_block.name, str(e)))
+
+        # 相对键指向放在最后统一按名字映射（可能指向排在后面的键）
+        for key_block in receiver_keys[1:]:
+            state = shapekey_states.get(key_block.name)
+            if state is None or state["relative_key"] is None:
+                continue
+            rel_block = receiver.data.shape_keys.key_blocks.get(state["relative_key"])
+            if rel_block is None:
+                log("Relative key '{}' for '{}' not found, keeping Basis".format(
+                    state["relative_key"], key_block.name))
+            elif rel_block != key_block:
+                key_block.relative_key = rel_block
+
     orig_name = self.obj.name
     orig_data = self.obj.data
 
-    # transfer over drivers on shapekeys if they exist
+    # 迁移形态键上的动画：关键帧 Action、NLA 轨道与驱动器
+    # （原 Key 数据块在上面的流程里被删除并重建，动画不会自动跟随）
     if orig_data.shape_keys.animation_data is not None:
-        receiver.data.shape_keys.animation_data_create()
-        for orig_driver in orig_data.shape_keys.animation_data.drivers:
-            receiver.data.shape_keys.animation_data.drivers.from_existing(
-                src_driver=orig_driver)
+        copy_shapekey_animation(orig_data, receiver.data)
 
-        # if the driver has variable targets that refer to the original object
-        # we need to retarget them to the new receiver because we delete the
-        # original object later
-        for fcurve in receiver.data.shape_keys.animation_data.drivers:
-            for variable in fcurve.driver.variables:
-                for target in variable.targets:
-                    if target.id == self.obj:
-                        target.id = receiver
+        # 如果驱动器的变量目标指向原物体，
+        # 就需要把目标重新指向新的接收物体，因为稍后会删除原物体
+        if (receiver.data.shape_keys is not None
+                and receiver.data.shape_keys.animation_data is not None):
+            for fcurve in receiver.data.shape_keys.animation_data.drivers:
+                for variable in fcurve.driver.variables:
+                    for target in variable.targets:
+                        if target.id == self.obj:
+                            target.id = receiver
 
-    # delete the original and its mesh data
+    # 删除原物体及其网格数据
     bpy.data.objects.remove(self.obj)
     bpy.data.meshes.remove(orig_data)
 
-    # rename the receiver
+    # 重命名接收物体
     receiver.name = orig_name
 
     return {'FINISHED'}
@@ -313,10 +434,9 @@ def keep_shapekeys(self, mode=Mode.ALL):
 
 def process_multiple_objects(self, context, mode):
     """
-    Process multiple selected objects, applying modifiers based on the
-    specified mode
+    处理多个选中的物体，按指定模式应用修改器
     """
-    # Get all selected objects
+    # 获取所有选中的物体
     selected_objects = [
         obj for obj in context.selected_objects if obj.type == 'MESH']
 
@@ -330,17 +450,17 @@ def process_multiple_objects(self, context, mode):
 
     log("Processing {} objects in mode {}".format(len(selected_objects), mode))
 
-    # Process each selected object
+    # 逐个处理选中的物体
     for obj in selected_objects[:]:
         obj_name = obj.name
 
-        # Make this the active object
+        # 将其设为活动物体
         context.view_layer.objects.active = obj
         self.obj = obj
 
         log("Processing object: {}".format(obj_name))
 
-        # Check for modifiers based on mode
+        # 根据模式检查修改器
         if mode == Mode.ALL and len(obj.modifiers) == 0:
             log("Skipping {}: No modifiers".format(obj_name))
             skipped_count += 1
@@ -353,17 +473,17 @@ def process_multiple_objects(self, context, mode):
                 skipped_count += 1
                 continue
 
-        # For selected modifiers mode, populate the resource list
+        # “选定修改器”模式下需要填充资源列表
         if mode == Mode.SELECTED:
-            # Since we're bypassing invoke(), we need to populate
-            # the resource_list here
+            # 因为绕过了 invoke()，所以需要在这里
+            # 填充 resource_list
             self.resource_list.clear()
             for mod in obj.modifiers:
                 entry = self.resource_list.add()
                 entry.name = mod.name
-                entry.selected = True  # Select all by default when batch processing
+                entry.selected = True  # 批量处理时默认全部选中
 
-        # Process the object
+        # 处理该物体
         try:
             result = keep_shapekeys(self, mode=mode)
             if result == {'CANCELLED'}:
@@ -376,7 +496,7 @@ def process_multiple_objects(self, context, mode):
             log("Exception processing {}: {}".format(obj_name, str(e)))
             error_count += 1
 
-    # Report results
+    # 汇报结果
     if processed_count > 0:
         message = "Applied modifiers on {} objects".format(processed_count)
         if skipped_count > 0:
@@ -397,7 +517,7 @@ def process_multiple_objects(self, context, mode):
         return {'CANCELLED'}
 
 #####################
-# BLENDER OPERATORS #
+# BLENDER 操作符    #
 #####################
 
 
@@ -406,7 +526,7 @@ class SK_TYPE_Resource(PropertyGroup):
 
 
 class SK_OT_apply_mods_SK(Operator):
-    """ Applies modifiers and keeps shapekeys """
+    """ 应用修改器并保留形态键 """
 
     bl_idname = "sk.apply_mods_sk"
     bl_label = "Apply All Modifiers (Keep Shapekeys)"
@@ -416,21 +536,21 @@ class SK_OT_apply_mods_SK(Operator):
         if common_validation(self) == {'CANCELLED'}:
             return {'CANCELLED'}
 
-        # check for modifiers
+        # 检查是否存在修改器
         if len(self.obj.modifiers) == 0:
             self.report(
                 {'ERROR'}, "The selected object doesn't have any modifiers")
             return {'CANCELLED'}
 
     def execute(self, context):
-        # Check if multiple objects are selected
+        # 检查是否选中了多个物体
         if len(context.selected_objects) > 1:
             return process_multiple_objects(self, context, Mode.ALL)
 
-        # Single-object behavior
+        # 单物体处理逻辑
         self.obj = context.active_object
 
-        # Exit out if the selected object is not valid
+        # 若选中的物体无效则退出
         if self.validate_input(self.obj) == {'CANCELLED'}:
             return {'CANCELLED'}
 
@@ -438,7 +558,7 @@ class SK_OT_apply_mods_SK(Operator):
 
 
 class SK_OT_apply_subd_SK(Operator):
-    """ Applies modifiers and keeps shapekeys """
+    """ 应用修改器并保留形态键 """
 
     bl_idname = "sk.apply_subd_sk"
     bl_label = "Apply All Subdivision (Keep Shapekeys)"
@@ -448,7 +568,7 @@ class SK_OT_apply_subd_SK(Operator):
         if common_validation(self) == {'CANCELLED'}:
             return {'CANCELLED'}
 
-        # check for subd modifiers
+        # 检查是否存在细分曲面修改器
         subd = [mod for mod in self.obj.modifiers if mod.type == 'SUBSURF']
         if len(subd) == 0:
             self.report(
@@ -456,14 +576,14 @@ class SK_OT_apply_subd_SK(Operator):
             return {'CANCELLED'}
 
     def execute(self, context):
-        # Check if multiple objects are selected
+        # 检查是否选中了多个物体
         if len(context.selected_objects) > 1:
             return process_multiple_objects(self, context, Mode.SUBD)
 
-        # Single-object behavior
+        # 单物体处理逻辑
         self.obj = context.active_object
 
-        # Exit out if the selected object is not valid
+        # 若选中的物体无效则退出
         if self.validate_input(self.obj) == {'CANCELLED'}:
             return {'CANCELLED'}
 
@@ -471,7 +591,7 @@ class SK_OT_apply_subd_SK(Operator):
 
 
 class SK_OT_apply_mods_choice_SK(Operator):
-    """ Applies modifiers and keeps shapekeys """
+    """ 应用修改器并保留形态键 """
 
     bl_idname = "sk.apply_mods_choice_sk"
     bl_label = "Apply Chosen Modifiers (Keep Shapekeys)"
@@ -483,55 +603,54 @@ class SK_OT_apply_mods_choice_SK(Operator):
     def invoke(self, context, event):
         self.obj = context.active_object
 
-        # Handle multiple selection case first
+        # 先处理多选的情况
         if len(context.selected_objects) > 1:
-            # Skip common_validation for multiple objects as it will be handled
-            # per-object
-            # Ask user if they want to process all selected objects
-            # with all modifiers selected by default
+            # 多物体时跳过 common_validation，因为它会按物体逐个处理
+            # 询问用户是否要处理所有选中的物体，
+            # 并默认选中全部修改器
             return context.window_manager.invoke_props_dialog(self, width=350)
 
-        # Single object validation
+        # 单物体的校验
         if common_validation(self) == {'CANCELLED'}:
             return {'CANCELLED'}
 
-        # check for modifiers
+        # 检查是否存在修改器
         if len(self.obj.modifiers) == 0:
             self.report(
                 {'ERROR'}, "The selected object doesn't have any modifiers")
             return {'CANCELLED'}
 
-        # For single object, regular behavior
-        # populate the resource_list
+        # 单物体时走常规流程：
+        # 填充 resource_list
         self.resource_list.clear()
         for mod in self.obj.modifiers:
             entry = self.resource_list.add()
             entry.name = mod.name
 
-        # display floating gui
+        # 显示浮动界面
         return context.window_manager.invoke_props_dialog(self, width=350)
 
     def execute(self, context):
-        # Check for multiple selected objects
+        # 检查是否选中了多个物体
         if len(context.selected_objects) > 1:
             return process_multiple_objects(self, context, Mode.SELECTED)
 
-        # Single-object behavior
+        # 单物体处理逻辑
         return keep_shapekeys(self, mode=Mode.SELECTED)
 
     def draw(self, context):
-        """ Draws the resource selection GUI """
+        """ 绘制资源选择界面 """
 
         layout = self.layout
 
-        # If multiple objects are selected, show a different UI
+        # 如果选中了多个物体，则显示不同的界面
         if len(context.selected_objects) > 1:
             layout.label(text="Process {} selected objects?".format(
                 len(context.selected_objects)))
             layout.label(text="All modifiers will be applied for each object")
             return
 
-        # Regular UI for single object
+        # 单物体的常规界面
         obj = context.active_object
         layout.label(text="Select modifiers to apply on {}".format(obj.name))
         col = layout.column(align=True)
