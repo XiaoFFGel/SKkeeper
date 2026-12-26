@@ -5,7 +5,6 @@
 
 import os
 import shutil
-import sys
 import zipfile
 
 # 获取到当前脚本所在目录
